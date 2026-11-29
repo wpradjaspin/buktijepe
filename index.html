@@ -151,6 +151,13 @@
   .posts-slide .post-meta{font-size:10px}
 }
 
+
+/* FIX LAYOUT SLIDER: host tidak lagi menjadi grid 2 kolom bersarang */
+.posts{display:block!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;width:100%;min-width:0}
+.posts-slider{display:block;width:100%;min-width:0}
+.posts-slide{grid-template-rows:none;grid-auto-rows:auto;align-content:start;align-items:stretch}
+.posts-slide .post-card{height:100%;min-width:0}
+
 </style>
 </head>
 <body>

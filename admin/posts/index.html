@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#11152b">
-<title>Artikel | RADJASPIN CMS</title>
+<title>Artikel | RADJASPIN CMS — ALT Gambar</title>
 <style>
 :root{--navy:#11152b;--purple:#7257e8;--bg:#f5f6fa;--text:#20243a;--muted:#8990a5;--border:#e9eaf0;--green:#159c68;--red:#e45454}
 *{box-sizing:border-box}
@@ -144,6 +144,14 @@ td{padding:14px 15px;border-top:1px solid var(--border);font-size:11px}
 .editor-link-popover-actions button{border:1px solid #e5e7ef;background:#f8f8fc;border-radius:8px;padding:7px 11px;font-size:11px;font-weight:700;cursor:pointer;color:#5141bd}
 .editor-link-popover-actions button.danger{color:#d14343}
 .editor-link-popover-actions button:hover{filter:brightness(.97)}
+.image-alt-help{font-size:10px;color:var(--muted);line-height:1.55;margin-top:7px}
+.image-modal-backdrop{position:fixed;inset:0;background:#11152b99;z-index:100000;display:none;align-items:center;justify-content:center;padding:18px}
+.image-modal-backdrop.show{display:flex}
+.image-modal{background:#fff;width:100%;max-width:460px;border-radius:13px;padding:22px;box-shadow:0 20px 70px #0004}
+.image-modal h3{margin:0 0 7px;font-size:16px}.image-modal p{font-size:11px;color:var(--muted);line-height:1.55;margin:0 0 17px}
+.image-modal label{display:block;font-size:11px;font-weight:700;margin:13px 0 7px;color:#555b70}
+.image-modal input{width:100%;border:1px solid #e4e6ed;border-radius:7px;padding:11px 12px;font:inherit;font-size:12px}
+.image-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
 
 </style>
 </head>
@@ -288,7 +296,12 @@ td{padding:14px 15px;border-top:1px solid var(--border);font-size:11px}
               <label for="thumbnailUrl">ATAU MASUKKAN URL GAMBAR</label>
               <input id="thumbnailUrl" placeholder="https://...">
             </div>
-            <p class="info-text">Pilih gambar yang sudah tersimpan di Media Manager, atau masukkan URL gambar secara manual.</p>
+            <div class="field" style="margin:10px 0 0">
+              <label for="thumbnailAlt">ALT TEXT THUMBNAIL</label>
+              <input id="thumbnailAlt" maxlength="250" placeholder="Contoh: Ilustrasi pertandingan olahraga...">
+              <p class="image-alt-help">Jelaskan apa yang benar-benar terlihat pada gambar. Hindari menumpuk kata kunci. Maksimal 250 karakter.</p>
+            </div>
+            <p class="info-text">Pilih gambar dari Media Manager atau masukkan URL, lalu isi ALT agar gambar lebih mudah dipahami mesin pencari dan pembaca layar.</p>
           </div>
         </div>
 
@@ -368,6 +381,23 @@ td{padding:14px 15px;border-top:1px solid var(--border);font-size:11px}
   </div>
 </div>
 
+<div class="image-modal-backdrop" id="imageModalBackdrop" aria-hidden="true">
+  <section class="image-modal" role="dialog" aria-modal="true" aria-labelledby="imageModalTitle">
+    <h3 id="imageModalTitle">Tambah gambar artikel</h3>
+    <p>Masukkan alamat gambar dan deskripsi ALT yang sesuai dengan isi visual gambar.</p>
+    <form id="imageModalForm">
+      <label for="imageModalUrl">URL GAMBAR</label>
+      <input id="imageModalUrl" type="url" placeholder="https://contoh.com/gambar.jpg" required>
+      <label for="imageModalAlt">ALT TEXT</label>
+      <input id="imageModalAlt" maxlength="250" placeholder="Jelaskan isi gambar secara singkat (opsional untuk dekorasi)">
+      <p class="image-alt-help">Jika gambar hanya dekorasi dan tidak menambah informasi, ALT dapat dikosongkan. Untuk gambar informatif, isi deskripsi yang akurat.</p>
+      <div class="image-modal-actions">
+        <button type="button" class="btn btn-light" id="imageModalCancel">Batal</button>
+        <button type="submit" class="btn btn-primary">Sisipkan Gambar</button>
+      </div>
+    </form>
+  </section>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -692,17 +722,64 @@ document.addEventListener("keydown", event => {
 // scrolling internal editor dapat langsung menyembunyikan preview.
 window.addEventListener("resize", hideEditorLinkPopover);
 
-function insertEditorImage() {
-  const url = window.prompt("Masukkan URL gambar:");
-  if (!url) return;
-  if (!/^https?:\/\//i.test(url)) return toast("URL harus diawali http:// atau https://");
-  $("editor").focus();
-  document.execCommand("insertImage", false, url);
+let savedImageRange = null;
+let editingEditorImage = null;
+function openImageModal(image = null) {
+  editingEditorImage = image;
+  const selection = window.getSelection();
+  if (!image && selection && selection.rangeCount && $("editor").contains(selection.anchorNode)) {
+    savedImageRange = selection.getRangeAt(0).cloneRange();
+  }
+  $("imageModalTitle").textContent = image ? "Edit gambar artikel" : "Tambah gambar artikel";
+  $("imageModalUrl").value = image ? (image.getAttribute("src") || "") : "";
+  $("imageModalAlt").value = image ? (image.getAttribute("alt") || "") : "";
+  $("imageModalBackdrop").classList.add("show");
+  $("imageModalBackdrop").setAttribute("aria-hidden", "false");
+  setTimeout(() => $("imageModalUrl").focus(), 30);
 }
-$("imageBtn").onclick = insertEditorImage;
+function closeImageModal() {
+  $("imageModalBackdrop").classList.remove("show");
+  $("imageModalBackdrop").setAttribute("aria-hidden", "true");
+  editingEditorImage = null;
+  savedImageRange = null;
+}
+$("imageBtn").addEventListener("pointerdown", event => {
+  event.preventDefault();
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount && $("editor").contains(selection.anchorNode)) savedImageRange = selection.getRangeAt(0).cloneRange();
+});
+$("imageBtn").onclick = () => openImageModal();
+$("imageModalCancel").onclick = closeImageModal;
+$("imageModalBackdrop").addEventListener("click", event => { if (event.target === $("imageModalBackdrop")) closeImageModal(); });
+$("imageModalForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const rawUrl = $("imageModalUrl").value.trim();
+  const alt = $("imageModalAlt").value.trim();
+  let url;
+  try { url = new URL(rawUrl); } catch (_) { toast("Masukkan URL gambar yang valid."); return; }
+  if (!["http:", "https:"].includes(url.protocol)) { toast("URL gambar harus menggunakan HTTP atau HTTPS."); return; }
+  if (editingEditorImage && editingEditorImage.isConnected) {
+    editingEditorImage.src = url.href; editingEditorImage.alt = alt;
+  } else {
+    const img = document.createElement("img"); img.src = url.href; img.alt = alt; img.loading = "lazy";
+    img.style.maxWidth = "100%"; img.style.height = "auto";
+    $("editor").focus();
+    const selection = window.getSelection();
+    if (savedImageRange && $("editor").contains(savedImageRange.commonAncestorContainer) && selection) {
+      selection.removeAllRanges(); selection.addRange(savedImageRange);
+      savedImageRange.deleteContents(); savedImageRange.insertNode(img);
+    } else { $("editor").appendChild(img); }
+  }
+  closeImageModal(); toast("Gambar dan ALT berhasil diperbarui di editor.");
+});
+$("editor").addEventListener("click", event => {
+  const img = event.target.closest("img");
+  if (img && $("editor").contains(img)) { event.preventDefault(); openImageModal(img); }
+});
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeImageModal(); });
 
 /* THUMBNAIL */
-function renderThumbnail(url) {
+function renderThumbnail(url, alt = "") {
   const preview = $("thumbnailPreview");
   preview.replaceChildren();
 
@@ -713,11 +790,12 @@ function renderThumbnail(url) {
 
   const img = document.createElement("img");
   img.src = url;
-  img.alt = "Thumbnail artikel";
+  img.alt = alt || "";
   img.onerror = () => preview.textContent = "Gambar tidak dapat dimuat";
   preview.appendChild(img);
 }
-$("thumbnailUrl").addEventListener("input", event => renderThumbnail(event.target.value));
+$("thumbnailUrl").addEventListener("input", event => renderThumbnail(event.target.value, $("thumbnailAlt").value));
+$("thumbnailAlt").addEventListener("input", () => renderThumbnail($("thumbnailUrl").value, $("thumbnailAlt").value));
 
 
 
@@ -819,7 +897,7 @@ $("useSelectedMedia").addEventListener("click", () => {
   }
 
   $("thumbnailUrl").value = selectedMediaFile.url;
-  renderThumbnail(selectedMediaFile.url);
+  renderThumbnail(selectedMediaFile.url, $("thumbnailAlt").value);
   closeMediaPicker();
   toast("Thumbnail artikel berhasil dipilih.");
 });
@@ -835,7 +913,8 @@ function newPost() {
   $("editor").innerHTML = "";
   $("postCategory").value = "";
   $("thumbnailUrl").value = "";
-  renderThumbnail("");
+  $("thumbnailAlt").value = "";
+  renderThumbnail("", "");
 
   updateStatusUI();
   $("deleteBtn").classList.add("hidden");
@@ -882,7 +961,8 @@ function editPost(id) {
   $("editor").innerHTML = post.content || "";
   $("postCategory").value = post.category || "";
   $("thumbnailUrl").value = post.thumbnail || "";
-  renderThumbnail(post.thumbnail || "");
+  $("thumbnailAlt").value = post.thumbnail_alt || "";
+  renderThumbnail(post.thumbnail || "", post.thumbnail_alt || "");
 
   updateStatusUI();
   $("deleteBtn").classList.remove("hidden");
@@ -919,6 +999,7 @@ async function savePost(status) {
     slug: $("postSlug").value.trim() || makeSlug(title),
     content,
     thumbnail,
+    thumbnail_alt: $("thumbnailAlt").value.trim(),
     category: $("postCategory").value,
     status
   };

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://wpradjaspin.github.io/buktijepe/sitemap.xml

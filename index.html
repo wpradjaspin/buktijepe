@@ -277,7 +277,7 @@
       if(!rows.length){host.innerHTML='<div class="empty-filter">Belum ada artikel untuk kategori ini.</div>';return}
 
       const cards=rows.map(p=>`<article class="post-card"><a href="${articleUrl(p)}">
-        <div class="post-image">${p.thumbnail?`<img src="${esc(p.thumbnail)}" alt="${esc(p.title)}" loading="lazy">`:""}</div>
+        <div class="post-image">${p.thumbnail?`<img src="${esc(p.thumbnail)}" alt="${esc(p.thumbnail_alt||p.title||"Thumbnail artikel")}" loading="lazy">`:""}</div>
         <div class="post-card-body"><span class="post-category">${esc(p.category||"Artikel")}</span>
         <h3>${esc(p.title)}</h3><p>${esc(excerpt(p.content))}</p>
         <div class="post-meta">RADJASPIN · ${esc(dateText(p.published_at||p.updated_at||p.created_at))} · ${minutes(p.content)} menit membaca</div>
@@ -322,14 +322,14 @@
     function renderPopular(){
       const top=[...publishedPosts].sort((a,b)=>(Number(b.views)||0)-(Number(a.views)||0)).slice(0,3);
       $("popularPosts").innerHTML=top.length?top.map((p,i)=>`<a class="popular" href="${articleUrl(p)}">
-        <span class="popular-rank">${i+1}</span><img class="popular-thumb" src="${esc(p.thumbnail||"")}" alt="" loading="lazy">
+        <span class="popular-rank">${i+1}</span><img class="popular-thumb" src="${esc(p.thumbnail||"")}" alt="${esc(p.thumbnail_alt||p.title||"Thumbnail artikel")}" loading="lazy">
         <div><h4>${esc(p.title)}</h4><small>${Number(p.views)||0} kali dilihat</small></div></a>`).join(""):'<p class="post-meta">Belum ada artikel populer.</p>';
     }
     function showArticle(p){
       document.querySelector("main").hidden=true;$("articleDetail").hidden=false;
       $("detailCategory").textContent=p.category||"Artikel";$("detailTitle").textContent=p.title||"Tanpa judul";
       $("detailMeta").textContent="RADJASPIN · "+dateText(p.published_at||p.updated_at||p.created_at)+" · "+minutes(p.content)+" menit membaca · "+(Number(p.views)||0)+" views";
-      const im=$("detailImage");if(p.thumbnail){im.src=p.thumbnail;im.alt=p.title||"Thumbnail artikel";im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}
+      const im=$("detailImage");if(p.thumbnail){im.src=p.thumbnail;im.alt=p.thumbnail_alt||p.title||"Thumbnail artikel";im.hidden=false}else{im.hidden=true;im.removeAttribute("src")}
       $("detailContent").innerHTML=p.content||"";
       $("detailContent").querySelectorAll("a[href]").forEach(link=>{
         const href=link.getAttribute("href")||"";

@@ -19,8 +19,8 @@
         params.set("slug", slug);
       } else if (category && ["slot-game", "live-game", "fishing-game", "sport-game"].includes(category)) {
         params.set("kategori", category);
-      } else if (page === "contact") {
-        params.set("halaman", "contact");
+      } else if (page) {
+        params.set("halaman", page);
       }
 
       if (Array.from(params).length) canonicalUrl += "?" + params.toString();
@@ -97,6 +97,12 @@
 .contact-page-list .contact-link-copy small{font-size:11px}
 .contact-page-list .contact-link-arrow{font-size:21px}
 @media(max-width:600px){.contact-page-card{padding:17px}.route-contact{padding-top:20px}}
+    .route-custom-page{padding-top:42px;padding-bottom:75px}
+    .custom-page-card{max-width:900px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px;box-shadow:0 10px 30px #18233a08}
+    .custom-page-card h1{font-size:clamp(30px,4.5vw,46px);line-height:1.15;letter-spacing:-1.3px;margin:0 0 22px}
+    .custom-page-card .detail-content{font-size:16px;line-height:1.85;overflow-wrap:anywhere}
+    .custom-page-card .detail-content img{max-width:100%;height:auto;border-radius:12px}
+    @media(max-width:600px){.route-custom-page{padding-top:20px}.custom-page-card{padding:18px}.custom-page-card h1{font-size:29px}}
 
   
 /* FIX UKURAN KARTU ARTIKEL: tidak mengikuti tinggi sidebar */
@@ -202,6 +208,7 @@
 <a data-route="fishing-game" href="?kategori=fishing-game">FISHING GAME</a>
 <a data-route="sport-game" href="?kategori=sport-game">SPORT GAME</a>
 <a data-route="contact" href="?halaman=contact">CONTACT RESMI RADJASPIN</a>
+<a data-route="about" href="?halaman=tentang-radjaspin">TENTANG</a>
 </nav>
       <div class="header-actions"></div>
     </div>
@@ -232,6 +239,13 @@
     </div>
   </section>
 
+  <section class="container route-custom-page" id="customPageView" hidden>
+    <article class="custom-page-card">
+      <h1 id="customPageTitle">Tentang RADJASPIN</h1>
+      <div id="customPageContent" class="detail-content"></div>
+    </article>
+  </section>
+
   <section class="container article-detail-view" id="articleDetail" hidden>
     <div class="detail-back"><a href="./">← Kembali ke semua artikel</a></div>
     <article class="detail-article">
@@ -243,7 +257,7 @@
     </article>
   </section>
 
-  <footer id="footer"><div class="footer-inner"><span>© 2026 RADJASPIN. Hak cipta dilindungi.</span><div class="footer-links"><a href="#tentang">Tentang</a><a href="#kontak">CONTACT RESMI RADJASPIN</a><a href="#">Kebijakan Privasi</a></div></div></footer>
+  <footer id="footer"><div class="footer-inner"><span>© 2026 RADJASPIN. Hak cipta dilindungi.</span><div class="footer-links"><a href="?halaman=tentang-radjaspin">Tentang</a><a href="?halaman=contact">CONTACT RESMI RADJASPIN</a><a href="#">Kebijakan Privasi</a></div></div></footer>
   <script>
   (() => {
     "use strict";
@@ -290,6 +304,45 @@
       }catch(error){
         $("publicContacts").innerHTML='<div class="contact-empty">Kontak resmi belum dapat dimuat saat ini.</div>';
         console.warn("RADJASPIN contact settings:",error);
+      }
+    }
+
+    let loadedPublicPageSlug="",loadingPublicPageSlug="";
+    function setMeta(name,content){
+      let node=document.querySelector('meta[name="'+name+'"]');
+      if(!node){node=document.createElement("meta");node.setAttribute("name",name);document.head.appendChild(node)}
+      node.setAttribute("content",content||"");
+    }
+    async function loadPublicPage(pageSlug){
+      const titleNode=$("customPageTitle"),contentNode=$("customPageContent");
+      titleNode.textContent="Memuat halaman...";
+      contentNode.innerHTML='<div class="loading-posts">Memuat isi halaman...</div>';
+      try{
+        const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"publicGetPage",slug:pageSlug})});
+        const result=await response.json();
+        if(!response.ok||!result.success)throw new Error(result.message||"Halaman tidak dapat dimuat.");
+        const pageData=result.page||result.data?.page||result.data||result;
+        if(!pageData||typeof pageData!=="object"||!pageData.title){
+          throw new Error("Data halaman tidak ditemukan atau belum diterbitkan.");
+        }
+        titleNode.textContent=pageData.title;
+        contentNode.innerHTML=pageData.content||"";
+        contentNode.querySelectorAll("a[href]").forEach(link=>{
+          const href=link.getAttribute("href")||"";
+          if(/^https?:\/\//i.test(href)){
+            link.setAttribute("target","_blank");
+            link.setAttribute("rel","noopener noreferrer");
+          }
+        });
+        document.title=(pageData.meta_title||pageData.title)+" | RADJASPIN";
+        setMeta("description",pageData.meta_description||plain(pageData.content).slice(0,155)||pageData.title);
+        loadedPublicPageSlug=pageSlug;
+        loadingPublicPageSlug="";
+      }catch(error){
+        loadingPublicPageSlug="";
+        titleNode.textContent="Halaman tidak dapat dimuat";
+        contentNode.textContent="Halaman mungkin belum diterbitkan atau sementara tidak dapat diakses. Silakan coba muat ulang.";
+        console.error("RADJASPIN public page:",error);
       }
     }
 
@@ -380,13 +433,31 @@
       const category=params.get("kategori")||"";
       const categoryMap={"slot-game":"SLOT GAME","live-game":"LIVE GAME","fishing-game":"FISHING GAME","sport-game":"SPORT GAME"};
       const active=categoryMap[category]||"";
-      document.querySelector("main").hidden=!!slugValue||page==="contact";
+      const isContact=page==="contact";
+      const isCustomPage=!!page&&!isContact;
+      document.querySelector("main").hidden=!!slugValue||isContact||isCustomPage;
       $("articleDetail").hidden=true;
-      $("contactPage").hidden=page!=="contact";
+      $("contactPage").hidden=!isContact;
+      $("customPageView").hidden=!isCustomPage;
       activeCategory=active;
-      document.querySelectorAll("#mainNav [data-route]").forEach(a=>a.classList.toggle("active",
-        a.dataset.route===(page==="contact"?"contact":active?category:"home")));
-      if(page==="contact"){document.title="Contact Resmi | RADJASPIN";return}
+      document.querySelectorAll("#mainNav [data-route]").forEach(a=>{
+        const selected=isContact?a.dataset.route==="contact":isCustomPage?a.dataset.route==="about":active?a.dataset.route===category:a.dataset.route==="home";
+        a.classList.toggle("active",selected);
+      });
+      if(isContact){
+        document.title="Contact Resmi | RADJASPIN";
+        setMeta("description","Informasi kanal kontak resmi RADJASPIN.");
+        return;
+      }
+      if(isCustomPage){
+        const knownTitle=page==="tentang-radjaspin"?"Tentang RADJASPIN":"Informasi RADJASPIN";
+        document.title=knownTitle+" | RADJASPIN";
+        if(loadedPublicPageSlug!==page&&loadingPublicPageSlug!==page){
+          loadingPublicPageSlug=page;
+          loadPublicPage(page);
+        }
+        return;
+      }
       if(active){
         $("postsHeading").textContent=active;
         $("postsSubheading")?.replaceChildren(document.createTextNode("Artikel berdasarkan kategori "+active+"."));
@@ -394,7 +465,11 @@
         $("postsHeading").textContent="Artikel terbaru";
         $("postsSubheading")?.replaceChildren(document.createTextNode("Artikel dan informasi terbaru RADJASPIN."));
       }
-      if(!slugValue){document.title=(active||"Beranda")+" | RADJASPIN";renderPosts()}
+      if(!slugValue){
+        document.title=(active||"Beranda")+" | RADJASPIN";
+        setMeta("description",active?"Artikel dan informasi RADJASPIN kategori "+active+".":"RADJASPIN — artikel, informasi, dan wawasan terbaru.");
+        renderPosts();
+      }
     }
 
     async function loadPosts(){
@@ -409,6 +484,7 @@
         if(requested){const p=publishedPosts.find(x=>slug(x)===requested);if(p)showArticle(p);else{document.querySelector("main").hidden=true;$("contactPage").hidden=true;$("articleDetail").hidden=false;$("detailTitle").textContent="Artikel tidak ditemukan";$("detailMeta").textContent="Artikel mungkin sudah dihapus atau belum diterbitkan.";$("detailImage").hidden=true;$("detailContent").textContent="Silakan kembali ke halaman utama."}}
       }catch(err){$("publishedPosts").innerHTML='<div class="no-posts">Artikel belum dapat dimuat. Silakan coba muat ulang halaman.</div>';console.error("RADJASPIN CMS:",err)}
     }
+    if(new URLSearchParams(location.search).has("halaman"))routePage();
     loadPosts();
     loadPublicContacts();
     window.addEventListener("popstate",routePage);
